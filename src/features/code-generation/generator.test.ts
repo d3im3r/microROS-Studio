@@ -17,7 +17,7 @@ test("generates a counter, LED and two handles using the base helper", () => {
 test("Serial has no WiFi guard that prevents callbacks", () => {
   const { main, ini } = generateFiles({ ...defaultProject, transport: "serial" });
   assert.match(main, /ros.beginSerial/);
-  assert.doesNotMatch(main, /wifiConnected|beginWiFi|WIFI_PASSWORD|AGENT_IP/);
+  assert.doesNotMatch(main, /wifiConnected|beginWiFi|WIFI_PASSWORD|AGENT_IP|OTAHelper|NetworkPortalHelper/);
   assert.match(ini, /board_microros_transport = serial/);
 });
 test("active-low output starts off and inverts commands", () => {
@@ -117,7 +117,7 @@ test("motor starts stopped and handles its watchdog before the WiFi guard", () =
   assert.doesNotMatch(loop, /delay\(1000\)/);
   assert.match(main, /delayMicroseconds\(300\)/);
   assert.match(main, /!isfinite\(command\)/);
-  assert.match(ini, /espressif32@6.13.0/);
+  assert.match(ini, /espressif32@7.1.2/);
 });
 test("encoders honor direction, real dt, PPR and critical sections", () => {
   const e = createRobotEntity("wheel-encoders", "enc");
@@ -137,7 +137,7 @@ test("C++ syntax for every block and transport with API doubles", { skip: spawnS
   const dir = mkdtempSync(join(tmpdir(), "microros-cpp-"));
   try {
     copyFileSync("tests/firmware-stubs/Arduino.h", join(dir, "Arduino.h"));
-    for (const path of ["MicroROSHelper.h", "Wire.h", "Adafruit_BNO055.h", "Adafruit_VL53L0X.h", "std_msgs/msg/bool.h", "std_msgs/msg/int32.h", "std_msgs/msg/float32.h", "geometry_msgs/msg/vector3.h", "geometry_msgs/msg/twist.h", "Adafruit_MPU6050.h", "Adafruit_SSD1306.h", "Adafruit_SH110X.h", "DHT.h", "TM1637Display.h", "LiquidCrystal_PCF8574.h", "MD_MAX72xx.h", "AccelStepper.h"]) {
+    for (const path of ["MicroROSHelper.h", "OTAHelper.h", "NetworkPortalHelper.h", "Wire.h", "Adafruit_BNO055.h", "Adafruit_VL53L0X.h", "std_msgs/msg/bool.h", "std_msgs/msg/int32.h", "std_msgs/msg/float32.h", "geometry_msgs/msg/vector3.h", "geometry_msgs/msg/twist.h", "Adafruit_MPU6050.h", "Adafruit_SSD1306.h", "Adafruit_SH110X.h", "DHT.h", "TM1637Display.h", "LiquidCrystal_PCF8574.h", "MD_MAX72xx.h", "AccelStepper.h"]) {
       const file = join(dir, path); mkdirSync(join(file, ".."), { recursive: true }); writeFileSync(file, "#pragma once\n");
     }
     const robot = ["imu-yaw", "tof-triple", "wheel-encoders", "differential", "motor-pwm"] as const;
@@ -274,7 +274,7 @@ test("C3 and XIAO use their own I2C and UART pins",()=>{
    assert.deepEqual(validateProject(p),[]);
    assert.ok(generateFiles(p).main.includes(`const uint8_t i2c_SDA = ${profile.i2c.sda};`));
    if(board==="seeed_xiao_esp32s3")assert.ok(generateFiles(p).ini.includes("-DARDUINO_USB_CDC_ON_BOOT=0"));
-   else assert.doesNotMatch(generateFiles(p).ini,/build_flags|build_unflags/);
+   else assert.doesNotMatch(generateFiles(p).ini,/build_unflags|ARDUINO_USB_CDC_ON_BOOT/);
    assert.ok(validateProject({...p,entities:[{...createDevice("led","led"),pins:{signal:profile.uart.tx}}]}).some(e=>e.includes("Serial TX")));
    assert.ok(validateProject({...p,i2c:{sda:21,scl:22}}).length);
    assert.ok(validateProject({...p,i2c:{sda:profile.uart.tx,scl:profile.uart.rx}}).some(e=>e.includes("reserved Serial TX/RX")));
@@ -404,10 +404,13 @@ test("names, fixed port, onboard LED and new actuators",()=>{
 });
 
 test("minimal INI with inherited settings and required exceptions",()=>{
- assert.equal(generateFiles(defaultProject).ini,"[env:denky32]\nplatform = espressif32@6.13.0\nboard = denky32\nframework = arduino\n\nmonitor_speed = 115200\n\nboard_microros_transport = wifi\nboard_microros_distro = humble\n");
+ assert.equal(generateFiles(defaultProject).ini,"[env:denky32]\nplatform = espressif32@7.1.2\nboard = denky32\nframework = arduino\n\nmonitor_speed = 115200\nboard_build.partitions = min_spiffs.csv\n\nboard_microros_transport = wifi\nboard_microros_distro = humble\nboard_microros_user_meta = colcon.meta\n\nbuild_flags =\n    -DCORE_DEBUG_LEVEL=0\n    -Os\n\nextra_scripts = post:merge-bin.py\n");
  for(const board of Object.keys(boards) as BoardId[]){
   const ini=generateFiles({...defaultProject,board,entities:[]}).ini;
-  assert.doesNotMatch(ini,/board_build.f_cpu|board_upload.flash_size|lib_deps|esp32-camera|upload_speed/);
+  assert.doesNotMatch(ini,/board_build.f_cpu|board_upload.flash_size|lib_deps|esp32-camera|upload_speed|Adafruit|AccelStepper|MD_MAX72/);
+  assert.match(ini,/board_build\.partitions = min_spiffs\.csv/);
+  assert.match(ini,/board_microros_user_meta = colcon\.meta/);
+  assert.match(ini,/extra_scripts = post:merge-bin\.py/);
  }
  assert.match(generateFiles({...defaultProject,board:"esp32cam",entities:[]}).ini,/monitor_dtr = 0\nmonitor_rts = 0/);
  assert.match(generateFiles({...defaultProject,board:"ttgo-t-camera",entities:[]}).ini,/-DBOARD_HAS_PSRAM/);
@@ -422,10 +425,12 @@ test("diagnostics across all profiles and transports",()=>{
    const main=generateFiles({...defaultProject,board,transport,entities:[]}).main;
    assert.match(main,/Configuring hardware/);assert.match(main,/Hardware configured/);assert.match(main,/Node ready/);
    if(transport==="wifi"){
-    for(const value of ["NODE_NAME","ROS_DOMAIN","EXECUTOR_HANDLES","WIFI_SSID","AGENT_IP","AGENT_PORT"])assert.ok(main.includes(`Serial.println(${value})`));
-    assert.doesNotMatch(main,/Serial\.(?:print|println)\(WIFI_PASSWORD\)/);
+    for(const value of ["NODE_NAME","ROS_DOMAIN","EXECUTOR_HANDLES","net_cfg.ssid","net_cfg.agent_ip","net_cfg.agent_port"])assert.ok(main.includes(`Serial.println(${value})`));
+    assert.doesNotMatch(main,/Serial\.(?:print|println)\((?:WIFI_PASSWORD|net_cfg\.password)\)/);
     assert.match(main,/WiFi connection lost/);assert.match(main,/WiFi connection restored/);
-   }else assert.doesNotMatch(main,/Serial\.(?:print|println)|wifi_was_connected|wifiConnected/);
+    const noPortal = generateFiles({...defaultProject,board,transport,networkPortal:false,entities:[]}).main;
+    for(const value of ["NODE_NAME","ROS_DOMAIN","EXECUTOR_HANDLES","WIFI_SSID","AGENT_IP","AGENT_PORT"])assert.ok(noPortal.includes(`Serial.println(${value})`));
+   }else assert.doesNotMatch(main,/Serial\.(?:print|println)|wifi_was_connected|wifiConnected|OTAHelper|NetworkPortalHelper/);
   }
  }
  for(const type of Object.keys(devices) as DeviceType[]){const e=createDevice(type,"d");const main=generateFiles({...defaultProject,entities:[e]}).main;assert.ok(main.includes(`Element ready: ${e.topic}`));}
@@ -434,9 +439,10 @@ test("diagnostics across all profiles and transports",()=>{
 test("C++ runtime: WiFi loss, throttled warnings, recovery and clean Serial",{skip:spawnSync("g++",["--version"]).status!==0},()=>{
  const dir=mkdtempSync(join(tmpdir(),"microros-diagnostics-"));
  try{
-  copyFileSync("tests/firmware-stubs/Arduino.h",join(dir,"Arduino.h"));writeFileSync(join(dir,"MicroROSHelper.h"),"#pragma once\n");
+  copyFileSync("tests/firmware-stubs/Arduino.h",join(dir,"Arduino.h"));
+  for(const path of ["MicroROSHelper.h","OTAHelper.h","NetworkPortalHelper.h"])writeFileSync(join(dir,path),"#pragma once\n");
   for(const transport of ["wifi","serial"] as const){
-   const {main}=generateFiles({...defaultProject,transport,entities:[]});
+   const {main}=generateFiles({...defaultProject,ssid:"LabWiFi",transport,entities:[]});
    const harness=transport==="wifi"?`
 #include <cassert>
 #include <algorithm>
@@ -616,8 +622,8 @@ test("C++ runtime: passive buzzer frequency, silence, invalid commands and PWM f
  const dir=mkdtempSync(join(tmpdir(),"microros-passive-buzzer-"));
  try{
   copyFileSync("tests/firmware-stubs/Arduino.h",join(dir,"Arduino.h"));
-  for(const path of ["MicroROSHelper.h","std_msgs/msg/int32.h"]){const file=join(dir,path);mkdirSync(join(file,".."),{recursive:true});writeFileSync(file,"#pragma once\n");}
-  const main=generateFiles({...defaultProject,entities:[createDevice("passive-buzzer","b")]}).main;
+  for(const path of ["MicroROSHelper.h","OTAHelper.h","NetworkPortalHelper.h","std_msgs/msg/int32.h"]){const file=join(dir,path);mkdirSync(join(file,".."),{recursive:true});writeFileSync(file,"#pragma once\n");}
+  const main=generateFiles({...defaultProject,ssid:"LabWiFi",entities:[createDevice("passive-buzzer","b")]}).main;
   const harness=`
 #include <cassert>
 int main(){
@@ -733,7 +739,7 @@ test("C++ runtime: 4 servos generate, compile and operate simultaneously", { ski
   const dir = mkdtempSync(join(tmpdir(), "microros-servos-"));
   try {
     copyFileSync("tests/firmware-stubs/Arduino.h", join(dir, "Arduino.h"));
-    for (const path of ["MicroROSHelper.h", "std_msgs/msg/int32.h"]) {
+    for (const path of ["MicroROSHelper.h", "OTAHelper.h", "NetworkPortalHelper.h", "std_msgs/msg/int32.h"]) {
       const file = join(dir, path);
       mkdirSync(join(file, ".."), { recursive: true });
       writeFileSync(file, "#pragma once\n");
@@ -742,7 +748,7 @@ test("C++ runtime: 4 servos generate, compile and operate simultaneously", { ski
     const servo2 = { ...createDevice("servo", "s2"), topic: "/servo2", pins: { signal: 14 } };
     const servo3 = { ...createDevice("servo", "s3"), topic: "/servo3", pins: { signal: 15 } };
     const servo4 = { ...createDevice("servo", "s4"), topic: "/servo4", pins: { signal: 16 } };
-    const p = { ...defaultProject, entities: [servo1, servo2, servo3, servo4] };
+    const p = { ...defaultProject, ssid: "LabWiFi", entities: [servo1, servo2, servo3, servo4] };
     const { main } = generateFiles(p);
 
     assert.match(main, /ledcSetup\(0, 50, 16\)/);
@@ -814,6 +820,7 @@ int main() {
   }
 });
 
+
 test("multichannel actuator group: validation, channels allocation and handle count", () => {
   const groupTwist = createGroupEntity("g1", "Twist", "/arm_cmd", [13, 14, 15, 16, 17, 18]);
   assert.equal(groupTwist.channels.length, 6);
@@ -857,7 +864,7 @@ test("C++ runtime: multichannel actuator group (Twist) controls servos, PWM and 
   const dir = mkdtempSync(join(tmpdir(), "microros-group-"));
   try {
     copyFileSync("tests/firmware-stubs/Arduino.h", join(dir, "Arduino.h"));
-    for (const path of ["MicroROSHelper.h", "geometry_msgs/msg/twist.h"]) {
+    for (const path of ["MicroROSHelper.h", "OTAHelper.h", "NetworkPortalHelper.h", "geometry_msgs/msg/twist.h"]) {
       const file = join(dir, path);
       mkdirSync(join(file, ".."), { recursive: true });
       writeFileSync(file, "#pragma once\n");
@@ -949,6 +956,7 @@ int main() {
   }
 });
 
+
 test("multichannel sensor group (MUX): validation, channels allocation and handle count", () => {
   const muxGroup = createGroupEntity("mux1", "Twist", "/telemetry", "publisher", [34, 35, 32, 15]);
   muxGroup.channels = [
@@ -995,6 +1003,8 @@ test("C++ runtime: mixed system with MUX, DEMUX, L298N motor driver, encoder and
     copyFileSync("tests/firmware-stubs/Arduino.h", join(dir, "Arduino.h"));
     for (const file of [
       "MicroROSHelper.h",
+      "OTAHelper.h",
+      "NetworkPortalHelper.h",
       "geometry_msgs/msg/twist.h", "geometry_msgs/msg/vector3.h",
       "std_msgs/msg/int32.h"
     ]) {
@@ -1123,12 +1133,15 @@ int main() {
   }
 });
 
+
 test("multichannel groups support specialized sensors (LM35, touch, internal temp, HC-SR04) and buzzer actuator", () => {
   const dir = mkdtempSync(join(tmpdir(), "microros-specialized-groups-"));
   try {
     copyFileSync("tests/firmware-stubs/Arduino.h", join(dir, "Arduino.h"));
     for (const file of [
       "MicroROSHelper.h",
+      "OTAHelper.h",
+      "NetworkPortalHelper.h",
       "geometry_msgs/msg/twist.h", "geometry_msgs/msg/vector3.h",
       "std_msgs/msg/int32.h"
     ]) {
@@ -1236,6 +1249,131 @@ int main() {
 `;
     writeFileSync(join(dir, "main.cpp"), main + harness);
     const binary = join(dir, "specialized_groups");
+    const compiled = spawnSync("g++", ["-std=c++17", "-DTEST_CAPTURE_LOGS", "-DMICRO_ROS_TRANSPORT_ARDUINO_WIFI", "-I", dir, join(dir, "main.cpp"), "-o", binary], { encoding: "utf8" });
+    assert.equal(compiled.status, 0, compiled.stderr);
+    const result = spawnSync(binary, [], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("WiFi enables OTA and Captive Portal by default with board-aware pins and post-OTA sensors", () => {
+  const bno = createDevice("bno055", "imu");
+  const l298n = createDevice("l298n", "motors");
+  const { main } = generateFiles({ ...defaultProject, ssid: "LabWiFi", entities: [bno, l298n] });
+  assert.match(main, /#include "OTAHelper\.h"/);
+  assert.match(main, /#include "NetworkPortalHelper\.h"/);
+  assert.match(main, /const int BOOT_PIN = 0;/);
+  assert.match(main, /const int PORTAL_STATUS_LED = 2;/);
+  assert.match(main, /portal\.initOLED\(0x3C, i2c_SDA, i2c_SCL\)/);
+  assert.ok(main.indexOf("stop_device_1();") < main.indexOf("portal.startFullPortal()"));
+  assert.ok(main.indexOf("ros.beginWiFi") < main.indexOf("ota.begin();"));
+  assert.ok(main.indexOf("ota.begin();") < main.indexOf("sensor_0.begin()"));
+  const loop = main.slice(main.indexOf("void loop()"));
+  assert.ok(loop.indexOf("stop_device_1()") < loop.indexOf("ota.handle()"));
+  assert.ok(loop.indexOf("ota.handle()") < loop.indexOf("wifiConnected()"));
+
+  // ESP32-C3 uses GPIO 9 for BOOT, disabled automatically when I2C uses SCL=9
+  const c3Plain = generateFiles({ ...defaultProject, board: "esp32-c3-supermini", entities: [] }).main;
+  assert.match(c3Plain, /const int BOOT_PIN = 9;/);
+  assert.match(c3Plain, /const int PORTAL_STATUS_LED = 8;/);
+  const c3I2c = generateFiles({ ...defaultProject, board: "esp32-c3-supermini", entities: [bno] }).main;
+  assert.match(c3I2c, /const int BOOT_PIN = -1;/);
+  assert.match(c3I2c, /const int PORTAL_STATUS_LED = -1;/);
+
+  // TTGO disables BOOT button and status LED safely
+  const ttgo = generateFiles({ ...defaultProject, board: "ttgo-t-camera", entities: [] }).main;
+  assert.match(ttgo, /const int BOOT_PIN = -1;/);
+  assert.match(ttgo, /const int PORTAL_STATUS_LED = -1;/);
+
+  // User OLED skips portal.initOLED to avoid double driver collision on 0x3C
+  const withOled = generateFiles({ ...defaultProject, entities: [createDevice("sh110x", "oled")] }).main;
+  assert.doesNotMatch(withOled, /portal\.initOLED/);
+
+  // Empty SSID is allowed when captive portal is enabled, rejected when disabled
+  assert.deepEqual(validateProject({ ...defaultProject, ssid: "", networkPortal: true }), []);
+  assert.ok(validateProject({ ...defaultProject, ssid: "", networkPortal: false }).length > 0);
+});
+
+test("C++ runtime: BOOT reset, placeholder SSID, WiFi/Agent portal fallback and OTA lifecycle", { skip: spawnSync("g++", ["--version"]).status !== 0 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "microros-portal-ota-"));
+  try {
+    copyFileSync("tests/firmware-stubs/Arduino.h", join(dir, "Arduino.h"));
+    for (const path of ["MicroROSHelper.h", "OTAHelper.h", "NetworkPortalHelper.h", "std_msgs/msg/int32.h", "std_msgs/msg/bool.h"]) {
+      const file = join(dir, path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, "#pragma once\n");
+    }
+    const { main } = generateFiles({ ...defaultProject, ssid: "YOUR_WIFI_SSID" });
+    const harness = `
+#include <cassert>
+static void reset_state() {
+    test_wifi_connected = true;
+    test_begin_wifi_result = true;
+    test_portal_has_nvs = false;
+    test_digital_input[0] = -1;
+    test_ota_begin_calls = 0;
+    test_ota_handle_calls = 0;
+    test_idle_cb_set = 0;
+    test_portal_clear_calls = 0;
+    test_portal_full_calls = 0;
+    test_portal_agent_calls = 0;
+    test_spin_calls = 0;
+}
+int main() {
+    // 1. BOOT button pressed -> clears NVS and opens full captive portal (no OTA)
+    reset_state();
+    test_digital_input[0] = 0;
+    setup();
+    assert(test_portal_clear_calls == 1);
+    assert(test_portal_full_calls == 1);
+    assert(test_ota_begin_calls == 0);
+
+    // 2. Placeholder SSID with empty NVS -> opens full captive portal immediately
+    reset_state();
+    setup();
+    assert(test_portal_full_calls == 1);
+    assert(test_ota_begin_calls == 0);
+
+    // 3. NVS saved, WiFi fails -> opens full captive portal (no OTA)
+    reset_state();
+    test_portal_has_nvs = true;
+    test_begin_wifi_result = false;
+    test_wifi_connected = false;
+    setup();
+    assert(test_portal_full_calls == 1);
+    assert(test_portal_agent_calls == 0);
+    assert(test_ota_begin_calls == 0);
+
+    // 4. NVS saved, WiFi OK but Agent offline -> opens Agent-only smart portal (no OTA)
+    reset_state();
+    test_portal_has_nvs = true;
+    test_begin_wifi_result = false;
+    test_wifi_connected = true;
+    setup();
+    assert(test_portal_full_calls == 0);
+    assert(test_portal_agent_calls == 1);
+    assert(test_ota_begin_calls == 0);
+
+    // 5. NVS saved, WiFi + Agent OK -> starts OTA, sets idle callback, runs loop with ota.handle()
+    reset_state();
+    test_portal_has_nvs = true;
+    test_begin_wifi_result = true;
+    test_wifi_connected = true;
+    setup();
+    assert(test_portal_full_calls == 0);
+    assert(test_portal_agent_calls == 0);
+    assert(test_ota_begin_calls == 1);
+    assert(test_idle_cb_set == 1);
+    loop();
+    assert(test_ota_handle_calls == 1);
+    assert(test_spin_calls == 1);
+    return 0;
+}
+`;
+    writeFileSync(join(dir, "main.cpp"), main + harness);
+    const binary = join(dir, "portal_ota");
     const compiled = spawnSync("g++", ["-std=c++17", "-DTEST_CAPTURE_LOGS", "-DMICRO_ROS_TRANSPORT_ARDUINO_WIFI", "-I", dir, join(dir, "main.cpp"), "-o", binary], { encoding: "utf8" });
     assert.equal(compiled.status, 0, compiled.stderr);
     const result = spawnSync(binary, [], { encoding: "utf8" });

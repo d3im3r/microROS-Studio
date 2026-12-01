@@ -1,7 +1,7 @@
 export type Language = "en" | "es";
 
 const spanish: Record<string, string> = {
-  "Download and extract esp32-microros-template.zip from release v1.0.0. This is the base firmware project for PlatformIO, Arduino and ROS 2 Humble.": "Descarga y extrae esp32-microros-template.zip del release v1.0.0. Es el proyecto base de firmware para PlatformIO, Arduino y ROS 2 Humble.",
+  "Download and extract esp32-microros-template_v2.zip from release v1.1.0. This is the base firmware project for PlatformIO, Arduino and ROS 2 Humble.": "Descarga y extrae esp32-microros-template_v2.zip del release v1.1.0. Es el proyecto base de firmware para PlatformIO, Arduino y ROS 2 Humble.",
   "2. Generate main.cpp.": "2. Genera main.cpp.",
   "Configure your program in microROS Studio and download main.cpp.": "Configura tu programa en microROS Studio y descarga main.cpp.",
   "5. Configure and start the Agent.": "5. Configura e inicia el Agent.",
@@ -11,6 +11,13 @@ const spanish: Record<string, string> = {
   "The web app generates the code. Compilation, upload and validation with hardware are performed locally.": "La aplicación web genera el código. La compilación, carga y validación con hardware se realizan localmente.",
   "3. Replace src/main.cpp.": "3. Reemplaza src/main.cpp.",
   "Replace src/main.cpp in the extracted template. Keep MicroROSHelper.h and the base project's dependencies.": "Reemplaza src/main.cpp en la plantilla extraída. Conserva MicroROSHelper.h y las dependencias del proyecto base.",
+  "Replace src/main.cpp in the extracted template. Keep MicroROSHelper.h, OTAHelper.h, NetworkPortalHelper.h, colcon.meta, merge-bin.py and the base project's dependencies.": "Reemplaza src/main.cpp en la plantilla extraída. Conserva MicroROSHelper.h, OTAHelper.h, NetworkPortalHelper.h, colcon.meta, merge-bin.py y las dependencias del proyecto base.",
+  "Used as fallback defaults when NVS is empty. Leave empty or as placeholder to open the captive portal on first boot. The password is not saved in the browser.": "Se usan como respaldo si la memoria NVS está vacía. Déjalo vacío o como marcador para abrir el portal cautivo en el primer arranque. La contraseña no se guarda en el navegador.",
+  "Firmware services": "Servicios del firmware",
+  "Wireless OTA updates (/update)": "Actualizaciones OTA inalámbricas (/update)",
+  "Starts an HTTP OTA server on port 80 (compatible with flasherLab Studio) after connecting and keeps it active on sensor errors.": "Inicia un servidor HTTP OTA en el puerto 80 (compatible con flasherLab Studio) al conectarse y lo mantiene activo si falla algún sensor.",
+  "Captive Portal & NVS (ESP32_ROS_AP)": "Portal cautivo y NVS (ESP32_ROS_AP)",
+  "Loads WiFi and Agent IP from flash (NVS). Opens http://192.168.4.1 on BOOT press, WiFi failure or unreachable Agent.": "Carga WiFi e IP del Agent desde flash (NVS). Abre http://192.168.4.1 al pulsar BOOT, si falla el WiFi o si el Agent no responde.",
   "4. Check PlatformIO.": "4. Revisa PlatformIO.",
   "Check that platformio.ini matches your board, transport and peripheral libraries. To enable its preview, copy and download, hover or focus the lower-right corner, open the hidden settings control and enable platformio.ini.": "Comprueba que platformio.ini corresponda a tu placa, transporte y bibliotecas de periféricos. Para habilitar su vista previa, copia y descarga, pasa el cursor o enfoca la esquina inferior derecha, abre el control de ajustes oculto y habilita platformio.ini.",
 

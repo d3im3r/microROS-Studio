@@ -2,14 +2,20 @@
 // Minimal host-only API doubles. These check generated C++ syntax, not SDK compatibility.
 #include <cstdint>
 #include <cstddef>
-#ifdef TEST_CAPTURE_LOGS
 #include <string>
+#ifdef TEST_CAPTURE_LOGS
 #include <vector>
 inline std::vector<std::string> test_info_messages;
 #endif
 inline uint32_t test_clock_ms = 100;
 inline bool test_wifi_connected = true;
+inline bool test_begin_wifi_result = true;
+inline bool test_portal_has_nvs = false;
+inline std::string test_portal_nvs_ssid = "SavedWiFi";
 inline unsigned test_spin_calls = 0, test_serial_text_calls = 0, test_max_delay_ms = 0;
+inline unsigned test_ota_begin_calls = 0, test_ota_handle_calls = 0, test_idle_cb_set = 0;
+inline unsigned test_portal_clear_calls = 0, test_portal_full_calls = 0, test_portal_agent_calls = 0, test_portal_oled_calls = 0;
+inline int test_portal_status_led = -99;
 #define HIGH 1
 #define LOW 0
 #define OUTPUT 1
@@ -26,12 +32,21 @@ inline void portENTER_CRITICAL_ISR(int*) {}
 inline void portEXIT_CRITICAL_ISR(int*) {}
 inline void portENTER_CRITICAL(int*) {}
 inline void portEXIT_CRITICAL(int*) {}
-inline void pinMode(int,int) {}
+inline int test_pin_mode[48] = {};
+inline void pinMode(int pin, int mode) { if (pin >= 0 && pin < 48) test_pin_mode[pin] = mode; }
 inline int test_gpio_state[48] = {};
 inline int test_adc_value[48] = {};
-inline int test_digital_input[48] = {};
+inline int test_digital_input[48] = {
+ -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+ -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+ -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1
+};
 inline void digitalWrite(int pin, int val) { if (pin >= 0 && pin < 48) test_gpio_state[pin] = val; }
-inline bool digitalRead(int pin) { return (pin >= 0 && pin < 48) ? (test_digital_input[pin] != 0) : false; }
+inline bool digitalRead(int pin) {
+ if (pin < 0 || pin >= 48) return false;
+ if (test_digital_input[pin] >= 0) return test_digital_input[pin] != 0;
+ return test_pin_mode[pin] == INPUT_PULLUP;
+}
 inline uint32_t millis() { return test_clock_ms; }
 inline void delay(int ms) { if(static_cast<unsigned>(ms)>test_max_delay_ms)test_max_delay_ms=ms; }
 inline void delayMicroseconds(int) {}
@@ -48,9 +63,29 @@ inline uint32_t ledcSetup(int,int,int) { return 1000; }
 inline void ledcAttachPin(int,int) {}
 inline int digitalPinToInterrupt(int x) { return x; }
 inline void attachInterrupt(int, void(*)(), int) {}
+class String {
+ std::string s_;
+public:
+ String() = default;
+ String(const char* s) : s_(s ? s : "") {}
+ String(const std::string& s) : s_(s) {}
+ const char* c_str() const { return s_.c_str(); }
+ size_t length() const { return s_.length(); }
+ bool operator==(const char* other) const { return s_ == (other ? other : ""); }
+ bool operator==(const String& other) const { return s_ == other.s_; }
+ String operator+(const String& other) const { return String(s_ + other.s_); }
+ friend String operator+(const char* lhs, const String& rhs) { return String(std::string(lhs ? lhs : "") + rhs.s_); }
+};
 struct SerialStub { void begin(int) {} template<class T> void print(const T&) {++test_serial_text_calls;} template<class T> void println(const T&) {++test_serial_text_calls;} };
 inline SerialStub Serial;
-struct IPAddress { IPAddress(int,int,int,int) {} };
+struct IPAddress {
+ int a=0,b=0,c=0,d=0;
+ IPAddress() = default;
+ IPAddress(int a,int b,int c,int d):a(a),b(b),c(c),d(d){}
+ String toString() const { return String("192.168.1.50"); }
+};
+struct WiFiStub { IPAddress localIP() const { return IPAddress(192,168,1,50); } };
+inline WiFiStub WiFi;
 struct rcl_publisher_t {};
 struct rcl_subscription_t {};
 struct rcl_timer_t {};
@@ -60,13 +95,15 @@ struct std_msgs__msg__Bool { bool data = false; };
 struct geometry_msgs__msg__Vector3 { double x = 0, y = 0, z = 0; };
 struct geometry_msgs__msg__Twist { geometry_msgs__msg__Vector3 linear, angular; };
 struct MicroROSHelper {
- template<class... T> bool beginWiFi(T...) { return true; }
+ typedef void (*IdleCallback)();
+ template<class... T> bool beginWiFi(T...) { return test_begin_wifi_result; }
  template<class... T> bool beginSerial(T...) { return true; }
  template<class... T> bool createPublisher(T...) { return true; }
  template<class... T> bool createSubscription(T...) { return true; }
  template<class... T> bool createTimer(T...) { return true; }
  template<class... T> bool publish(T...) { return true; }
- void require(bool,const char*) {}
+ void setIdleCallback(IdleCallback) { ++test_idle_cb_set; }
+ void require(bool,const char*,IdleCallback = nullptr) {}
  void info(const char* message) {
 #if defined(TEST_CAPTURE_LOGS) && defined(MICRO_ROS_TRANSPORT_ARDUINO_WIFI)
  test_info_messages.emplace_back(message);
@@ -74,6 +111,37 @@ struct MicroROSHelper {
  }
  bool wifiConnected() { return test_wifi_connected; }
  bool spinSome(int) { ++test_spin_calls; return true; }
+};
+struct OTAHelper {
+ bool begin(const char* = "/update") { ++test_ota_begin_calls; return true; }
+ void handle() { ++test_ota_handle_calls; }
+ void stop() {}
+};
+struct NetworkConfig {
+ String ssid = "";
+ String password = "";
+ IPAddress agent_ip{192, 168, 1, 100};
+ uint16_t agent_port = 8888;
+};
+struct NetworkPortalHelper {
+ void setStatusLedPin(int pin) { test_portal_status_led = pin; }
+ bool initOLED(uint8_t = 0x3C, int = -1, int = -1) { ++test_portal_oled_calls; return false; }
+ void showMessage(const char*, const char*, const char* = "", const char* = "", const char* = "") {}
+ bool loadConfig(NetworkConfig& cfg) {
+  if (!test_portal_has_nvs) return false;
+  cfg.ssid = String(test_portal_nvs_ssid);
+  cfg.password = String("");
+  cfg.agent_ip = IPAddress(192, 168, 1, 100);
+  cfg.agent_port = 8888;
+  return true;
+ }
+ void clearConfig() { ++test_portal_clear_calls; }
+ void startFullPortal() { ++test_portal_full_calls; }
+ void startAgentPortal(const NetworkConfig&) { ++test_portal_agent_calls; }
+ void handleFailure(bool wifi_connected, const NetworkConfig& cfg) {
+  if (!wifi_connected) startFullPortal();
+  else startAgentPortal(cfg);
+ }
 };
 struct WireStub { void begin(int,int,int) {} };
 inline WireStub Wire;

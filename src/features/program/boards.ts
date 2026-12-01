@@ -6,14 +6,15 @@ export type BoardProfile = {
   flags?:string[]; unflags?:string[]; note?:string;
   specifications?:Record<string,string>;
   builtInLed?:{pin:number;activeLow:boolean;note?:string}; bootPins?:number[];
+  bootButtonPin?:number;
 };
 const output=[2,4,5,12,13,14,15,16,17,18,19,21,22,23,25,26,27,32,33];
 const classic:BoardProfile={title:"",platformio:"",family:"esp32",output,input:[...output,34,35,36,39],adc:[32,33,34,35,36,39],i2c:{sda:21,scl:22},uart:{tx:1,rx:3},pwmChannels:16,servoBits:16};
 const c3=[0,1,2,3,4,5,6,7,8,9,10,20,21];
 const xiao=[1,2,3,4,5,6,7,8,9,43,44];
 export const boards = {
-  denky32:{...classic,title:"ESP32 Denky32",platformio:"denky32",builtInLed:{pin:2,activeLow:false},bootPins:[0,2,5,12,15],specifications:{"Model":"DOIT ESP32 DEVKIT V1 · 30 pins · editor name: Denky32","Processor":"ESP32-WROOM-32 · dual-core Xtensa · 240 MHz","Memory":"4 MB Flash · 520 KB chip SRAM","GPIO":"Use GPIO numbers, not connector contact positions","Analog inputs":"ADC1 on GPIO32, 33, 34, 35, 36 and 39; GPIO34–39 are input only and have no internal pull-up","I2C and UART":"SDA21 / SCL22; UART TX1 / RX3 through a USB–UART bridge","LED":"GPIO2, active high; check your board variant"},note:"The editor retains the Denky32 name. Its reference pinout is DOIT ESP32 DevKit V1; the confirmed PlatformIO target is board = denky32. Observe the required boot pin levels during reset."},
-  esp32cam:{...classic,title:"ESP32-CAM AI-Thinker",platformio:"esp32cam",output:[2,4,12,13,14,15,33],input:[2,4,12,13,14,15],adc:[],i2c:{sda:13,scl:14},builtInLed:{pin:33,activeLow:true,note:"This is the red status LED; the white flash LED uses GPIO4, active high."},bootPins:[0,2,5,12,15],specifications:{
+  denky32:{...classic,title:"ESP32 Denky32",platformio:"denky32",builtInLed:{pin:2,activeLow:false},bootPins:[0,2,5,12,15],bootButtonPin:0,specifications:{"Model":"DOIT ESP32 DEVKIT V1 · 30 pins · editor name: Denky32","Processor":"ESP32-WROOM-32 · dual-core Xtensa · 240 MHz","Memory":"4 MB Flash · 520 KB chip SRAM","GPIO":"Use GPIO numbers, not connector contact positions","Analog inputs":"ADC1 on GPIO32, 33, 34, 35, 36 and 39; GPIO34–39 are input only and have no internal pull-up","I2C and UART":"SDA21 / SCL22; UART TX1 / RX3 through a USB–UART bridge","LED":"GPIO2, active high; check your board variant"},note:"The editor retains the Denky32 name. Its reference pinout is DOIT ESP32 DevKit V1; the confirmed PlatformIO target is board = denky32. Observe the required boot pin levels during reset."},
+  esp32cam:{...classic,title:"ESP32-CAM AI-Thinker",platformio:"esp32cam",output:[2,4,12,13,14,15,33],input:[2,4,12,13,14,15],adc:[],i2c:{sda:13,scl:14},builtInLed:{pin:33,activeLow:true,note:"This is the red status LED; the white flash LED uses GPIO4, active high."},bootPins:[0,2,5,12,15],bootButtonPin:0,specifications:{
     "Model":"AI-Thinker ESP32-CAM · camera OV2640",
     "Memory":"4 MB Flash; PSRAM enabled by the PlatformIO profile",
     "Available GPIOs":"2, 4, 12, 13, 14 and 15 for peripherals without microSD; 33 only drives the onboard red LED",
@@ -26,7 +27,7 @@ export const boards = {
     "ADC and I2C":"No external ADC1 in this profile; default external bus SDA13/SCL14 with microSD disabled",
     "Power":"Use the 5V pin for power; VCC is an output, not a supply input"
   },note:"Camera and microSD are not initialized. GPIO33 drives the active-low red LED and GPIO4 the white flash. MicroSD GPIOs are free only while the card is unused. GPIO16/17 are reserved for PSRAM."},
-  "ttgo-t-camera":{...classic,title:"TTGO T-Camera ESP32-WROVER-B",platformio:"esp32dev",output:[21,22],input:[21,22,33,34],adc:[],flags:["-DBOARD_HAS_PSRAM","-mfix-esp32-psram-cache-issue"],specifications:{
+  "ttgo-t-camera":{...classic,title:"TTGO T-Camera ESP32-WROVER-B",platformio:"esp32dev",output:[21,22],input:[21,22,33,34],adc:[],bootButtonPin:-1,flags:["-DBOARD_HAS_PSRAM","-mfix-esp32-psram-cache-issue"],specifications:{
     "Revision":"T-Camera with AS312 PIR and SSD1306 OLED; distinct from the microphone/BME280 variant",
     "Memory":"ESP32-WROVER-B · 4 MB Flash · 8 MB PSRAM in the reference model",
     "External connector":"5-contact JST: SDA21, SCL22 and power; general DevKit GPIOs are not exposed",
@@ -37,7 +38,7 @@ export const boards = {
     "Connection":"Micro-USB with CP2104; 2.4 GHz WiFi and Bluetooth 4.2",
     "Power":"5 V USB or 3.7 V Li-ion battery with IP5306 power management; no microSD slot"
   },note:"Only GPIO21/22 are available as external JST outputs. GPIO33 (PIR) and GPIO34 (button) are onboard inputs. Camera, PIR and OLED are not added automatically; use a digital input on GPIO33 for PIR. I2C is shared with the display and requires distinct addresses. GPIO2 cannot drive an external LED on this model."},
-  seeed_xiao_esp32s3:{...classic,title:"Seeed Studio XIAO ESP32-S3 Sense · OV3660",platformio:"seeed_xiao_esp32s3",family:"esp32s3",output:[...xiao,21],input:xiao,adc:[1,2,3,4,5,6,7,8,9],i2c:{sda:5,scl:6},uart:{tx:43,rx:44},pwmChannels:8,servoBits:14,builtInLed:{pin:21,activeLow:true,note:"GPIO21 is also microSD CS; this profile does not initialize the card."},bootPins:[0,3,45,46],unflags:["-DARDUINO_USB_CDC_ON_BOOT=1"],flags:["-DARDUINO_USB_CDC_ON_BOOT=0"],specifications:{
+  seeed_xiao_esp32s3:{...classic,title:"Seeed Studio XIAO ESP32-S3 Sense · OV3660",platformio:"seeed_xiao_esp32s3",family:"esp32s3",output:[...xiao,21],input:xiao,adc:[1,2,3,4,5,6,7,8,9],i2c:{sda:5,scl:6},uart:{tx:43,rx:44},pwmChannels:8,servoBits:14,builtInLed:{pin:21,activeLow:true,note:"GPIO21 is also microSD CS; this profile does not initialize the card."},bootPins:[0,3,45,46],bootButtonPin:0,unflags:["-DARDUINO_USB_CDC_ON_BOOT=1"],flags:["-DARDUINO_USB_CDC_ON_BOOT=0"],specifications:{
     "Variant":"XIAO ESP32-S3 Sense with the selected OV3660 camera; OV2640 and OV5640 are not assumed",
     "Processor":"ESP32-S3R8 · dual-core Xtensa LX7 · 240 MHz",
     "Memory":"8 MB Flash and 8 MB PSRAM; distinct from the 16 MB Flash XIAO S3 Plus",
@@ -54,7 +55,7 @@ export const boards = {
   "esp32-c3-supermini":{
     ...classic,title:"ESP32-C3 SuperMini",platformio:"esp32-c3-devkitm-1",family:"esp32c3",
     output:c3,input:c3,adc:[0,1,2,3,4],i2c:{sda:8,scl:9},uart:{tx:21,rx:20},pwmChannels:6,servoBits:14,
-    builtInLed:{pin:8,activeLow:true},bootPins:[2,8,9],
+    builtInLed:{pin:8,activeLow:true},bootPins:[2,8,9],bootButtonPin:9,
 
     specifications:{
       "Processor":"ESP32-C3FN4 · 32-bit RISC-V · single core · 160 MHz",
@@ -72,7 +73,7 @@ export const boards = {
     },
     note:"Onboard LED: GPIO8, active low; shared with default SDA. Choose another SDA GPIO to use it with I2C. The example LED remains external on GPIO2. GPIO2/8/9 affect boot. Serial uses UART TX21/RX20 with a 3.3 V USB–TTL adapter; native USB-C uploads firmware with this base project."
   },
-  wemos_d1_mini32:{...classic,title:"ESP32 D1 Mini / ESP32-S",platformio:"wemos_d1_mini32",builtInLed:{pin:2,activeLow:false},specifications:{
+  wemos_d1_mini32:{...classic,title:"ESP32 D1 Mini / ESP32-S",platformio:"wemos_d1_mini32",builtInLed:{pin:2,activeLow:false},bootButtonPin:0,specifications:{
     "Model":"Wemos D1 MINI KIT ESP32 / ESP32-S · 40-contact USB-C model",
     "Processor":"ESP-WROOM-32 with ESP32-D0WDQ6 · dual-core 32-bit Xtensa LX6 · 240 MHz",
     "Memory":"4 MB QSPI Flash · 520 KB SRAM · 448 KB ROM · 16 KB SRAM RTC",

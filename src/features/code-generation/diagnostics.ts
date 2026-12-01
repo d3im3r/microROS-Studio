@@ -2,13 +2,16 @@ import type { Project } from "../program";
 
 export function startupDiagnostics(p:Project){
  const start='    ros.info("Starting micro-ROS program");';
- // Refer to the configuration constants so local edits to credentials or node
- // names are reflected in the monitor. The password is never printed.
+ // Refer to the active network configuration so NVS or local edits are reflected
+ // in the monitor. The password is never printed.
+ const ssidExpr = p.networkPortal ? "net_cfg.ssid" : "WIFI_SSID";
+ const ipExpr = p.networkPortal ? "net_cfg.agent_ip" : "AGENT_IP";
+ const portExpr = p.networkPortal ? "net_cfg.agent_port" : "AGENT_PORT";
  const configuration=p.transport==="wifi"?[
   ['Node          : ','NODE_NAME'],['ROS_DOMAIN_ID : ','ROS_DOMAIN'],['Handles       : ','EXECUTOR_HANDLES'],
-  ['SSID          : ','WIFI_SSID'],['Agent IP      : ','AGENT_IP'],['Agent port    : ','AGENT_PORT']
+  ['SSID          : ',ssidExpr],['Agent IP      : ',ipExpr],['Agent port    : ',portExpr]
  ].map(([label,value])=>`    Serial.print("${label}"); Serial.println(${value});`).join("\n"):'    // The Serial port is reserved for the Agent binary protocol.';
- return `${start}\n${configuration}\n    ros.info("Configuring hardware...");`;
+ return `${start}\n${configuration}`;
 }
 export const wifiMonitorDeclarations=`// Track connection changes without blocking controllers.
 bool wifi_was_connected = true;

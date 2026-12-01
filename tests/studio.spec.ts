@@ -321,7 +321,9 @@ test("board selection, GPIO options, generation and persistence", async ({ page 
  await page.getByRole("button",{name:"platformio.ini",exact:true}).last().click();
  await expect(page.getByLabel("Generated code for platformio.ini")).toContainText("board = esp32-c3-devkitm-1");
  await expect(page.getByLabel("Generated code for platformio.ini")).not.toContainText("board_build.f_cpu");
- await expect(page.getByLabel("Generated code for platformio.ini")).not.toContainText("build_flags");
+ await expect(page.getByLabel("Generated code for platformio.ini")).not.toContainText("build_unflags");
+ await expect(page.getByLabel("Generated code for platformio.ini")).toContainText("board_microros_user_meta = colcon.meta");
+ await expect(page.getByLabel("Generated code for platformio.ini")).toContainText("extra_scripts = post:merge-bin.py");
  await page.reload();
  await expect(board).toHaveValue("esp32-c3-supermini");
  await board.selectOption("seeed_xiao_esp32s3");

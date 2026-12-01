@@ -39,7 +39,7 @@ import { CodePreview } from "../code-preview";
 import { downloadFile, exportProjectJson } from "../export-files";
 import { ProtectedStudio, UserSessionControl, type AuthUser } from "../auth";
 
-const TEMPLATE_DOWNLOAD_URL = "https://github.com/d3im3r/microROS-Studio/releases/download/v1.0.0/esp32-microros-template.zip";
+const TEMPLATE_DOWNLOAD_URL = "https://github.com/d3im3r/microROS-Studio/releases/download/v1.1.0/esp32-microros-template_v2.zip";
 
 export function Studio({ e2eDefaultAuth = false }: { e2eDefaultAuth?: boolean }) {
   return (

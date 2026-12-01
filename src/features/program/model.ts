@@ -95,11 +95,13 @@ export const projectSchema = z.object({
   board: boardSchema, domain: z.number().int().min(0).max(232),
   transport: z.enum(["wifi", "serial"]), ssid: z.string().max(32), password: z.string().max(63),
   agentIp: z.string(), port: z.number().int().min(8888,"The Agent port is fixed at 8888.").max(8888,"The Agent port is fixed at 8888."),
+  ota: z.boolean().default(true),
+  networkPortal: z.boolean().default(true),
   i2c: z.object({ sda: z.number().int(), scl: z.number().int() }).optional(),
   entities: z.array(z.union([publisher, subscriber, robotSchema, deviceSchema, groupSchema])).max(16)
 }).superRefine((p, ctx) => {
   if (p.transport === "wifi") {
-    if (!p.ssid.trim()) ctx.addIssue({ code: "custom", path: ["ssid"], message: "Enter the WiFi network name." });
+    if (!p.networkPortal && !p.ssid.trim()) ctx.addIssue({ code: "custom", path: ["ssid"], message: "Enter the WiFi network name." });
     if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(p.agentIp) || p.agentIp.split(".").some(v => Number(v) > 255)) ctx.addIssue({ code: "custom", path: ["agentIp"], message: "The Agent IP must be a valid IPv4 address." });
   }
   const board = boardProfile(p.board);
@@ -216,6 +218,7 @@ export type Entity = Project["entities"][number];
 export const defaultProject: Project = {
   version: 1, name: "My first robot", nodeName: "micro_ros_node", board: "denky32", domain: 13,
   transport: "wifi", ssid: "YOUR_WIFI_SSID", password: "", agentIp: "192.168.1.100", port: 8888,
+  ota: true, networkPortal: true,
   entities: [
     { id: "counter", kind: "publisher", topic: "/counter", message: "Int32", behavior: "counter", period: 1000, value: 0 },
     { id: "led", kind: "subscriber", topic: "/led", pin: 2, activeLow: false }

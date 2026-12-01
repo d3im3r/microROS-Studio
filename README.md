@@ -26,7 +26,7 @@
   </p>
 </div>
 
-Build a micro-ROS application through a guided hardware wizard and a visual program diagram. Download **`main.cpp`**, then use them with the [base firmware project](https://github.com/d3im3r/microROS-Studio/releases/download/v1.0.0/esp32-microros-template.zip).
+Build a micro-ROS application through a guided hardware wizard and a visual program diagram. Download **`main.cpp`**, then use them with the [base firmware project](https://github.com/d3im3r/microROS-Studio/releases/download/v1.1.0/esp32-microros-template_v2.zip).
 
 ![microROS Studio v1.0 editor in English](docs/studio-preview.png)
 
@@ -112,17 +112,21 @@ Open [localhost:3000](http://localhost:3000). Without nvm, install Node.js 22 di
 4. **Outputs and actuators:** choose outputs and configure GPIOs, addresses and polarity.
 5. **Review and generate:** resolve resource conflicts, inspect the code and download `main.cpp`. **Next steps** opens the base-project and Agent instructions.
 
-Download and extract the [base firmware template ZIP](https://github.com/d3im3r/microROS-Studio/releases/download/v1.0.0/esp32-microros-template.zip), then replace:
+Download and extract the [base firmware template ZIP](https://github.com/d3im3r/microROS-Studio/releases/download/v1.1.0/esp32-microros-template_v2.zip), then replace:
 
 ```text
 base-firmware/
-├── platformio.ini         ← keep and configure for your board and transport
+├── platformio.ini            ← keep or replace with generated platformio.ini
+├── colcon.meta               ← keep from the base project (10 pubs / 10 subs)
+├── merge-bin.py              ← keep from the base project (firmware-merged.bin)
 ├── src/
-│   └── main.cpp           ← generated main.cpp
+│   └── main.cpp              ← generated main.cpp
 ├── include/
-│   └── MicroROSHelper.h   ← keep from the base project
+│   ├── MicroROSHelper.h      ← keep from the base project
+│   ├── OTAHelper.h           ← keep from the base project (HTTP OTA /update)
+│   └── NetworkPortalHelper.h ← keep from the base project (NVS & captive portal)
 └── lib/
-    └── micro_ros_platformio/ ← keep from the base project
+    └── micro_ros_platformio/ ← precompiled for classic ESP32 (keep from base project)
 ```
 
 Advanced export: hover or focus the lower-right corner, open the settings control, and enable `platformio.ini` to preview, copy or download it. When keeping the base configuration, ensure its board, transport and peripheral dependencies match your program.
@@ -197,7 +201,7 @@ Profiles provide starting configurations. Check module voltage, wiring, address 
 
 ## Resource validation
 
-- Up to 12 entities, within the base helper limits of 10 publishers and 5 subscribers.
+- Up to 16 entities, within the validated limits of 10 publishers and 8 subscribers (supported by the base template's `colcon.meta` with 10 publishers and 10 subscribers).
 - Duplicate GPIOs, incompatible pin capabilities and repeated I2C addresses block downloads.
 - I2C devices share SDA/SCL; those pins cannot also serve unrelated signals.
 - Multiple VL53L0X sensors require independent XSHUT GPIOs and coordinated startup addresses. A single sensor may omit XSHUT at the default `0x29` address.
@@ -216,9 +220,9 @@ Browser regression tests cover widths from **320 to 2400 CSS pixels**, including
 
 ## Generated configuration and diagnostics
 
-The minimal INI includes the board, Arduino, monitor speed, micro-ROS transport/distribution and only the dependencies required by selected devices. It retains `espressif32@6.13.0` for the tested Arduino 2.x APIs. CPU and Flash settings come from the board manifest. TTGO retains PSRAM flags, XIAO retains its CDC correction, and CAM disables monitor DTR/RTS.
+The generated INI includes the board, Arduino, monitor speed, `min_spiffs.csv` partitions, `-DCORE_DEBUG_LEVEL=0` and `-Os` build flags, micro-ROS transport/distribution, `board_microros_user_meta = colcon.meta`, `extra_scripts = post:merge-bin.py`, and only the peripheral dependencies required by selected devices (reusing the precompiled `lib/micro_ros_platformio/` bundled in `esp32-microros-template_v2.zip`). It pins `espressif32@7.1.2` (Arduino-ESP32 2.0.17 LEDC APIs). CPU and Flash settings come from the board manifest. TTGO retains PSRAM flags, XIAO retains its CDC correction, and CAM disables monitor DTR/RTS. When switching from classic ESP32 to ESP32-C3 or ESP32-S3, run `pio run -t clean_libmicroros` once so `micro_ros_platformio` rebuilds `libmicroros.a` for the new MCU architecture.
 
-WiFi programs report node name, domain, SSID, Agent IP/port, hardware setup, ready entities and **Node ready** through the serial monitor at 115200 baud. The password is never printed. WiFi loss is reported immediately and then at most once per second; recovery is reported once. Monitoring does not recreate an Agent session. Serial transport suppresses text logs on its binary protocol port.
+WiFi programs enable **wireless HTTP OTA** (`/update` on port 80 via `OTAHelper.h`) and the **Captive Portal & NVS** (`NetworkPortalHelper.h`) by default, both configurable in the Communication step. On boot, safe outputs are configured first, then NVS/BOOT/WiFi/Agent checks run, and OTA starts once connected (before I2C/SPI sensor initialization so missing sensors still allow wireless updates). Programs report node name, domain, SSID, Agent IP/port, hardware setup, ready entities and **Node ready** through the serial monitor at 115200 baud. The password is never printed. WiFi loss is reported immediately and then at most once per second; recovery is reported once. Monitoring does not recreate an Agent session. Serial transport suppresses text logs, OTA, and the captive portal on its binary protocol port.
 
 ## Tests and production build
 
